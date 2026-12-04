@@ -9,24 +9,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - std_cpp: C++17
-        - std_cpp: C++14
+        - std_cpp: c++17
+        - std_cpp: c++14
 
-    runs-on: "macos-10.15"
+    runs-on: xcode-27
     env:
       QMAKESPEC: macx-clang
     steps:
-      - name: Install Qt
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install qt5
-          brew link qt5 --force
-          which qmake
-          qmake --version
+      - name: Enable Rosetta for Intel Qt tools and tests
+        run: arch -x86_64 /usr/bin/true || sudo softwareupdate --install-rosetta --agree-to-license
+
+      - name: Install Intel Qt 5
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '5.15.2'
+          arch: clang_64
 
       - name: Git Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v6
 
-      - run: qmake -r "CONFIG+=${{ matrix.std_cpp }}"
+      # Qt 5.15.2's qmake doesn't recognize the modern Apple linker's library search paths.
+      - run: >-
+          qmake -r -early "QMAKE_DEFAULT_LIBDIRS=$(xcrun --sdk macosx --show-sdk-path)/usr/lib"
+          QMAKE_APPLE_DEVICE_ARCHS=x86_64 QMAKE_MACOSX_DEPLOYMENT_TARGET=12.0
+          "CONFIG+=${{ matrix.std_cpp }}"
       - run: make -j
       - run: make check
 
